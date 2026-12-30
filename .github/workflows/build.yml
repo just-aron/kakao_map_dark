@@ -1,4 +1,4 @@
-name: Build KakaoMap Tweaks
+name: Build KakaoMap Plus
 
 on:
   pull_request:
@@ -27,8 +27,8 @@ jobs:
       - name: Verify built dylib and deb packages
         run: |
           ls -lh build/
-          file build/KakaoMapTweaks.dylib
-          otool -L build/KakaoMapTweaks.dylib
+          file build/KakaoMapPlus.dylib
+          otool -L build/KakaoMapPlus.dylib
           for f in build/*.deb; do
             echo "=== $f ==="
             ar t "$f"
@@ -39,9 +39,9 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: KakaoMapTweaks
+          name: KakaoMapPlus
           path: |
-            build/KakaoMapTweaks.dylib
+            build/KakaoMapPlus.dylib
             build/*.deb
           retention-days: 30
 
@@ -50,6 +50,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            build/KakaoMapTweaks.dylib
+            build/KakaoMapPlus.dylib
             build/*.deb
           generate_release_notes: true
