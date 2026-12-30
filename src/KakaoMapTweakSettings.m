@@ -6,6 +6,7 @@
 // - KakaoMapDarkV19 의 NSUserDefaults 키 "KBMDarkTweakXXX" 는 반전된 의미다:
 //   YES = 다크모드 OFF (gOff = YES), NO(또는 미설정) = 다크모드 ON (기본값).
 // - KakaoMapDarkV19.dylib 로드 여부는 KBMToggler 클래스 존재 여부로 확인한다.
+// - 앱 실행 화면 멈춤 방지를 위해 메서드 스위즐링 없이 앱 활성화 1초 후 탭바를 탐색한다.
 
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
@@ -29,31 +30,6 @@ static void SetDarkModeEnabled(BOOL on) {
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     [d setBool:!on forKey:kDarkOffKey];
     [d synchronize];
-}
-
-// ---- 후킹 도우미 -------------------------------------------------------
-
-static NSMutableDictionary<NSString *, NSValue *> *gOrig;
-
-static NSString *KeyFor(Class cls, SEL sel) {
-    return [NSString stringWithFormat:@"%p|%s", (void *)cls, sel_getName(sel)];
-}
-
-static IMP OrigFor(id self, SEL sel) {
-    for (Class c = object_getClass(self); c; c = class_getSuperclass(c)) {
-        NSValue *v = gOrig[KeyFor(c, sel)];
-        if (v) return (IMP)[v pointerValue];
-    }
-    return NULL;
-}
-
-static void Hook(Class cls, SEL sel, IMP imp) {
-    Method m = class_getInstanceMethod(cls, sel);
-    if (!m || gOrig[KeyFor(cls, sel)]) return;
-    gOrig[KeyFor(cls, sel)] = [NSValue valueWithPointer:(void *)method_getImplementation(m)];
-    if (!class_addMethod(cls, sel, imp, method_getTypeEncoding(m))) {
-        method_setImplementation(m, imp);
-    }
 }
 
 // ---- 설정 화면 ---------------------------------------------------------
@@ -261,9 +237,13 @@ shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)b {
 
 static const void *kInstalledKey = &kInstalledKey;
 static KMLongPressTarget *gTarget;
+static __weak UIView *gAttachedBar;
 
 static void InstallLongPress(UIView *bar) {
-    if (objc_getAssociatedObject(bar, kInstalledKey)) return;
+    if (objc_getAssociatedObject(bar, kInstalledKey)) {
+        gAttachedBar = bar;
+        return;
+    }
     if (!gTarget) gTarget = [KMLongPressTarget new];
     UILongPressGestureRecognizer *g =
         [[UILongPressGestureRecognizer alloc] initWithTarget:gTarget action:@selector(fired:)];
@@ -272,12 +252,7 @@ static void InstallLongPress(UIView *bar) {
     // 인식되면(0.7초 후) 탭 버튼이 눌린 것으로 처리되지 않도록 터치를 취소한다 (기본값 YES).
     [bar addGestureRecognizer:g];
     objc_setAssociatedObject(bar, kInstalledKey, g, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-}
-
-static void H_didMoveToWindow(id self, SEL _cmd) {
-    IMP orig = OrigFor(self, _cmd);
-    if (orig) ((void (*)(id, SEL))orig)(self, _cmd);
-    if (((UIView *)self).window) InstallLongPress(self);
+    gAttachedBar = bar;
 }
 
 static Class TabBarClass(void) {
@@ -287,6 +262,7 @@ static Class TabBarClass(void) {
 }
 
 static void ScanExistingTabBars(void) {
+    if (gAttachedBar && gAttachedBar.window) return;
     Class c = TabBarClass();
     if (!c) return;
     UIApplication *app = [UIApplication sharedApplication];
@@ -305,25 +281,6 @@ static void ScanExistingTabBars(void) {
     }
 }
 
-static void ApplyHooks(void) {
-    if (!gOrig) gOrig = [NSMutableDictionary dictionary];
-    Class c = TabBarClass();
-    if (c) {
-        Hook(c, @selector(didMoveToWindow), (IMP)H_didMoveToWindow);
-    }
-}
-
-static void SetupAfterLaunch(BOOL scanWindows) {
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        gBootDarkEnabled = IsDarkModeEnabled();
-    });
-    ApplyHooks();
-    if (scanWindows) {
-        ScanExistingTabBars();
-    }
-}
-
 static BOOL IsTargetProcess(void) {
     NSBundle *bundle = [NSBundle mainBundle];
     if ([bundle.bundlePath hasSuffix:@".appex"]) return NO;
@@ -334,19 +291,24 @@ static BOOL IsTargetProcess(void) {
 
 __attribute__((constructor)) static void KakaoMapTweakSettingsInit(void) {
     if (!IsTargetProcess()) return;
-    // dyld 초기화 시점에는 UIApplication.sharedApplication / Swift 클래스 / NSUserDefaults 를 만지지 않는다.
-    NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
-    [nc addObserverForName:UIApplicationDidFinishLaunchingNotification
-                    object:nil
-                     queue:[NSOperationQueue mainQueue]
-                usingBlock:^(NSNotification *note) {
-                    SetupAfterLaunch(NO);
-                    dispatch_async(dispatch_get_main_queue(), ^{ ScanExistingTabBars(); });
-                }];
-    [nc addObserverForName:UIApplicationDidBecomeActiveNotification
-                    object:nil
-                     queue:[NSOperationQueue mainQueue]
-                usingBlock:^(NSNotification *note) {
-                    SetupAfterLaunch(YES);
-                }];
+    [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
+                                                      object:nil
+                                                       queue:[NSOperationQueue mainQueue]
+                                                  usingBlock:^(NSNotification *note) {
+                                                      static dispatch_once_t onceToken;
+                                                      dispatch_once(&onceToken, ^{
+                                                          dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)),
+                                                                         dispatch_get_main_queue(), ^{
+                                                              gBootDarkEnabled = IsDarkModeEnabled();
+                                                              ScanExistingTabBars();
+                                                              [NSTimer scheduledTimerWithTimeInterval:1.5
+                                                                                              repeats:YES
+                                                                                                block:^(NSTimer *t) {
+                                                                  if (!gAttachedBar || !gAttachedBar.window) {
+                                                                      ScanExistingTabBars();
+                                                                  }
+                                                              }];
+                                                          });
+                                                      });
+                                                  }];
 }
