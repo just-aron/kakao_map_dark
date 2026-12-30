@@ -13,7 +13,6 @@
 #import <stdlib.h>
 #import <string.h>
 
-static NSString *const kLoadedDomain   = @"KakaoMapTweakLoaded";
 static NSString *const kTargetBundleID = @"net.daum.maps";
 static NSString *const kDarkOffKey     = @"KBMDarkTweakXXX";
 
@@ -74,13 +73,6 @@ static void EvalHosting(UIView *view, int pass);
 static void ApplyWW(UIView *view);
 
 // ---- 공통 도우미 -------------------------------------------------------
-
-static void RegisterDarkModule(void) {
-    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-    NSMutableDictionary *m = [[d volatileDomainForName:kLoadedDomain] mutableCopy] ?: [NSMutableDictionary dictionary];
-    m[@"dark"] = @"V19";
-    [d setVolatileDomain:m forName:kLoadedDomain];
-}
 
 static BOOL IsTargetProcess(void) {
     NSBundle *bundle = [NSBundle mainBundle];
@@ -1003,7 +995,6 @@ static void KakaoMapDarkInit(void) {
     @autoreleasepool {
         if (!IsTargetProcess()) return;
 
-        RegisterDarkModule();
         gOff = [[NSUserDefaults standardUserDefaults] boolForKey:kDarkOffKey];
 
         Method m;

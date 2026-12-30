@@ -5,29 +5,16 @@
 // - 가장 왼쪽에 보이는 FloatingPillTabBarItemView(홈 탭) 영역만 반응한다.
 // - KakaoMapDark 의 NSUserDefaults 키 "KBMDarkTweakXXX" 는 반전된 의미다:
 //   YES = 다크모드 OFF (gOff = YES), NO(또는 미설정) = 다크모드 ON (기본값).
-// - KakaoMapDark 로드 여부는 휘발성 도메인 "KakaoMapTweakLoaded" 의 "dark" 키로 확인한다.
 // - 앱 실행 화면 멈춤 방지를 위해 메서드 스위즐링 없이 앱 활성화 1초 후 탭바를 탐색한다.
 
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #import <stdlib.h>
 
-static NSString *const kLoadedDomain   = @"KakaoMapTweakLoaded";
 static NSString *const kTargetBundleID = @"net.daum.maps";
 static NSString *const kDarkOffKey     = @"KBMDarkTweakXXX";
 
 static BOOL gBootDarkEnabled = YES;
-
-static NSString *DarkModuleVersion(void) {
-    NSString *ver = [[NSUserDefaults standardUserDefaults] volatileDomainForName:kLoadedDomain][@"dark"];
-    if ([ver isKindOfClass:[NSString class]] && ver.length > 0) return ver;
-    if (NSClassFromString(@"KBMDarkV4Marker") || NSClassFromString(@"KBMToggler")) return @"V19";
-    return nil;
-}
-
-static BOOL IsDarkTweakLoaded(void) {
-    return DarkModuleVersion() != nil;
-}
 
 static BOOL IsDarkModeEnabled(void) {
     // KBMDarkTweakXXX == YES 이면 다크모드 OFF, NO(미설정 포함) 이면 ON
@@ -90,19 +77,14 @@ static void SetDarkModeEnabled(BOOL on) {
         return cell;
     }
 
-    NSString *ver = DarkModuleVersion();
-    BOOL loaded = ver != nil;
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
     cell.textLabel.text = @"다크모드";
     cell.detailTextLabel.numberOfLines = 0;
     cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
-    cell.detailTextLabel.text = loaded
-        ? [NSString stringWithFormat:@"카카오맵 다크모드 (로드뷰 사진은 원본 색상 유지)\n설치됨 %@", ver]
-        : @"카카오맵 다크모드 (로드뷰 사진은 원본 색상 유지)\n설치되지 않음";
+    cell.detailTextLabel.text = @"카카오맵 다크모드\n(로드뷰 사진은 원본 색상 유지)";
 
     UISwitch *sw = [[UISwitch alloc] init];
     sw.on = IsDarkModeEnabled();
-    sw.enabled = loaded;
     [sw addTarget:self action:@selector(darkSwitchChanged:) forControlEvents:UIControlEventValueChanged];
     cell.accessoryView = sw;
     return cell;
@@ -158,21 +140,8 @@ static UIViewController *TopViewController(void) {
     return vc;
 }
 
-static UIUserInterfaceStyle CurrentKakaoMapInterfaceStyle(UIView *bar, UIViewController *top) {
-    if (IsDarkTweakLoaded()) {
-        return gBootDarkEnabled ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
-    }
-    if (bar && bar.traitCollection.userInterfaceStyle != UIUserInterfaceStyleUnspecified) {
-        return bar.traitCollection.userInterfaceStyle;
-    }
-    if (top && top.traitCollection.userInterfaceStyle != UIUserInterfaceStyleUnspecified) {
-        return top.traitCollection.userInterfaceStyle;
-    }
-    UIWindow *win = bar.window ?: top.view.window;
-    if (win && win.overrideUserInterfaceStyle != UIUserInterfaceStyleUnspecified) {
-        return win.overrideUserInterfaceStyle;
-    }
-    return UIUserInterfaceStyleUnspecified;
+static UIUserInterfaceStyle CurrentKakaoMapInterfaceStyle(void) {
+    return gBootDarkEnabled ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
 }
 
 static void ShowSettings(UIView *bar) {
@@ -181,7 +150,7 @@ static void ShowSettings(UIView *bar) {
     if (!top) return;
     UINavigationController *nav =
         [[UINavigationController alloc] initWithRootViewController:[[KMSettingsViewController alloc] init]];
-    nav.overrideUserInterfaceStyle = CurrentKakaoMapInterfaceStyle(bar, top);
+    nav.overrideUserInterfaceStyle = CurrentKakaoMapInterfaceStyle();
     gShowing = nav;
     [top presentViewController:nav animated:YES completion:nil];
 }
