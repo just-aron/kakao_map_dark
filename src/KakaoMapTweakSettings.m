@@ -289,7 +289,9 @@ static Class TabBarClass(void) {
 static void ScanExistingTabBars(void) {
     Class c = TabBarClass();
     if (!c) return;
-    for (UIScene *sc in UIApplication.sharedApplication.connectedScenes) {
+    UIApplication *app = [UIApplication sharedApplication];
+    if (!app) return;
+    for (UIScene *sc in app.connectedScenes) {
         if (![sc isKindOfClass:[UIWindowScene class]]) continue;
         for (UIWindow *w in ((UIWindowScene *)sc).windows) {
             NSMutableArray<UIView *> *bars = [NSMutableArray array];
@@ -304,26 +306,47 @@ static void ScanExistingTabBars(void) {
 }
 
 static void ApplyHooks(void) {
+    if (!gOrig) gOrig = [NSMutableDictionary dictionary];
     Class c = TabBarClass();
     if (c) {
         Hook(c, @selector(didMoveToWindow), (IMP)H_didMoveToWindow);
     }
-    ScanExistingTabBars();
+}
+
+static void SetupAfterLaunch(BOOL scanWindows) {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        gBootDarkEnabled = IsDarkModeEnabled();
+    });
+    ApplyHooks();
+    if (scanWindows) {
+        ScanExistingTabBars();
+    }
+}
+
+static BOOL IsTargetProcess(void) {
+    NSBundle *bundle = [NSBundle mainBundle];
+    if ([bundle.bundlePath hasSuffix:@".appex"]) return NO;
+    NSString *bid = bundle.bundleIdentifier;
+    if (bid && [bid hasPrefix:kTargetBundleID]) return YES;
+    return [bundle.executablePath.lastPathComponent isEqualToString:@"KakaoMap"];
 }
 
 __attribute__((constructor)) static void KakaoMapTweakSettingsInit(void) {
-    if (![[[NSBundle mainBundle] bundleIdentifier] isEqualToString:kTargetBundleID]) {
-        return;
-    }
-    gOrig = [NSMutableDictionary dictionary];
-    gBootDarkEnabled = IsDarkModeEnabled();
-    ApplyHooks();
-    // 프레임워크 클래스가 아직 등록되지 않았을 수 있어 시점을 바꿔 다시 시도한다 (중복 적용은 막혀 있다).
-    dispatch_async(dispatch_get_main_queue(), ^{ ApplyHooks(); });
-    for (NSNotificationName n in @[UIApplicationDidFinishLaunchingNotification, UIApplicationDidBecomeActiveNotification]) {
-        [[NSNotificationCenter defaultCenter] addObserverForName:n
-                                                          object:nil
-                                                           queue:[NSOperationQueue mainQueue]
-                                                      usingBlock:^(NSNotification *note) { ApplyHooks(); }];
-    }
+    if (!IsTargetProcess()) return;
+    // dyld 초기화 시점에는 UIApplication.sharedApplication / Swift 클래스 / NSUserDefaults 를 만지지 않는다.
+    NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+    [nc addObserverForName:UIApplicationDidFinishLaunchingNotification
+                    object:nil
+                     queue:[NSOperationQueue mainQueue]
+                usingBlock:^(NSNotification *note) {
+                    SetupAfterLaunch(NO);
+                    dispatch_async(dispatch_get_main_queue(), ^{ ScanExistingTabBars(); });
+                }];
+    [nc addObserverForName:UIApplicationDidBecomeActiveNotification
+                    object:nil
+                     queue:[NSOperationQueue mainQueue]
+                usingBlock:^(NSNotification *note) {
+                    SetupAfterLaunch(YES);
+                }];
 }
