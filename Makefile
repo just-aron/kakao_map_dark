@@ -2,16 +2,16 @@ CC := xcrun -sdk iphoneos clang
 ARCH := arm64
 MIN_IOS := 15.0
 VERSION ?= 19.1.0
-PACKAGE_ID := com.kang.kakaomaptweaks
+PACKAGE_ID := com.kang.kakaomapplus
 BUILD_DIR := build
 SRC_DIR := src
 
-DYLIB_NAME := KakaoMapTweaks.dylib
-PLIST_NAME := KakaoMapTweaks.plist
+DYLIB_NAME := KakaoMapPlus.dylib
+PLIST_NAME := KakaoMapPlus.plist
 DYLIB := $(BUILD_DIR)/$(DYLIB_NAME)
 
-DEB_ROOTLESS := $(BUILD_DIR)/KakaoMapTweaks_$(VERSION)_iphoneos-arm64.deb
-DEB_ROOTFUL := $(BUILD_DIR)/KakaoMapTweaks_$(VERSION)_iphoneos-arm.deb
+DEB_ROOTLESS := $(BUILD_DIR)/KakaoMapPlus_$(VERSION)_iphoneos-arm64.deb
+DEB_ROOTFUL := $(BUILD_DIR)/KakaoMapPlus_$(VERSION)_iphoneos-arm.deb
 
 SOURCES := \
 	$(SRC_DIR)/KakaoMapTweakSettings.m \
@@ -48,7 +48,7 @@ $(DEB_ROOTLESS): $(DYLIB) $(PLIST_NAME)
 	chmod 0755 $(BUILD_DIR)/pkg-rootless/DEBIAN
 	chmod 0755 $(BUILD_DIR)/pkg-rootless/var/jb/Library/MobileSubstrate/DynamicLibraries/$(DYLIB_NAME)
 	chmod 0644 $(BUILD_DIR)/pkg-rootless/var/jb/Library/MobileSubstrate/DynamicLibraries/$(PLIST_NAME)
-	printf 'Package: $(PACKAGE_ID)\nName: KakaoMapTweaks\nVersion: $(VERSION)\nArchitecture: iphoneos-arm64\nDescription: All-in-one tweak for KakaoMap (dark mode V19 with roadview preservation, ad hiding, Home tab long-press settings).\nMaintainer: kang\nAuthor: kang\nSection: Tweaks\nDepends: mobilesubstrate | ellekit\nConflicts: com.kang.kakaomapdarkv19\nReplaces: com.kang.kakaomapdarkv19\n\n' > $(BUILD_DIR)/pkg-rootless/DEBIAN/control
+	printf 'Package: $(PACKAGE_ID)\nName: KakaoMap Plus\nVersion: $(VERSION)\nArchitecture: iphoneos-arm64\nDescription: All-in-one tweak for KakaoMap (dark mode V19 with roadview preservation, ad hiding, Home tab long-press settings).\nMaintainer: kang\nAuthor: kang\nSection: Tweaks\nDepends: mobilesubstrate | ellekit\nConflicts: com.kang.kakaomapdarkv19, com.kang.kakaomaptweaks\nReplaces: com.kang.kakaomapdarkv19, com.kang.kakaomaptweaks\n\n' > $(BUILD_DIR)/pkg-rootless/DEBIAN/control
 	chmod 0644 $(BUILD_DIR)/pkg-rootless/DEBIAN/control
 	dpkg-deb -Zxz --root-owner-group -b $(BUILD_DIR)/pkg-rootless $@
 
@@ -61,7 +61,7 @@ $(DEB_ROOTFUL): $(DYLIB) $(PLIST_NAME)
 	chmod 0755 $(BUILD_DIR)/pkg-rootful/DEBIAN
 	chmod 0755 $(BUILD_DIR)/pkg-rootful/Library/MobileSubstrate/DynamicLibraries/$(DYLIB_NAME)
 	chmod 0644 $(BUILD_DIR)/pkg-rootful/Library/MobileSubstrate/DynamicLibraries/$(PLIST_NAME)
-	printf 'Package: $(PACKAGE_ID)\nName: KakaoMapTweaks\nVersion: $(VERSION)\nArchitecture: iphoneos-arm\nDescription: All-in-one tweak for KakaoMap (dark mode V19 with roadview preservation, ad hiding, Home tab long-press settings).\nMaintainer: kang\nAuthor: kang\nSection: Tweaks\nDepends: mobilesubstrate | ellekit\nConflicts: com.kang.kakaomapdarkv19\nReplaces: com.kang.kakaomapdarkv19\n\n' > $(BUILD_DIR)/pkg-rootful/DEBIAN/control
+	printf 'Package: $(PACKAGE_ID)\nName: KakaoMap Plus\nVersion: $(VERSION)\nArchitecture: iphoneos-arm\nDescription: All-in-one tweak for KakaoMap (dark mode V19 with roadview preservation, ad hiding, Home tab long-press settings).\nMaintainer: kang\nAuthor: kang\nSection: Tweaks\nDepends: mobilesubstrate | ellekit\nConflicts: com.kang.kakaomapdarkv19, com.kang.kakaomaptweaks\nReplaces: com.kang.kakaomapdarkv19, com.kang.kakaomaptweaks\n\n' > $(BUILD_DIR)/pkg-rootful/DEBIAN/control
 	chmod 0644 $(BUILD_DIR)/pkg-rootful/DEBIAN/control
 	dpkg-deb -Zxz --root-owner-group -b $(BUILD_DIR)/pkg-rootful $@
 

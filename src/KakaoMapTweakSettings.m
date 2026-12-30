@@ -1,5 +1,5 @@
 // KakaoMapTweakSettings 1.0.0 - 카카오맵 하단 탭바의 "홈" 탭을 길게 누르면 트윅 설정 화면을 띄운다.
-// (KakaoMapDark.m 과 함께 단일 KakaoMapTweaks.dylib 로 빌드되며, Substrate 없이 Objective-C 런타임만 사용한다.)
+// (KakaoMapDark.m 과 함께 단일 KakaoMapPlus.dylib 로 빌드되며, Substrate 없이 Objective-C 런타임만 사용한다.)
 //
 // - 길게 누르기는 KakaoMapFigmaUI.FloatingPillTabBar 에 붙인다.
 // - 가장 왼쪽에 보이는 FloatingPillTabBarItemView(홈 탭) 영역만 반응한다.
@@ -40,7 +40,7 @@ static void SetDarkModeEnabled(BOOL on) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"트윅 설정";
+    self.title = @"KakaoMap Plus";
     self.navigationItem.rightBarButtonItem =
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
                                                       target:self
